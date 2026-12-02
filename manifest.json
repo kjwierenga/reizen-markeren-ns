@@ -1,13 +1,22 @@
 {
   "manifest_version": 3,
-  "name": "ns-zakelijk",
+  "name": "Zakelijk Markeren voor Mijn NS",
   "version": "0.1.0",
-  "description": "Markeer de reizen van een maand in Mijn NS Zakelijk als zakelijk.",
+  "description": "Markeer je reizen in Mijn NS Zakelijk per maand als zakelijk. Onafhankelijke extensie, niet van NS.",
   "content_scripts": [
     {
-      "matches": ["https://www.ns.nl/mijnnszakelijk/*"],
-      "js": ["content.js"],
+      "matches": [
+        "https://www.ns.nl/mijnnszakelijk/*"
+      ],
+      "js": [
+        "content.js"
+      ],
       "run_at": "document_idle"
     }
-  ]
+  ],
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  }
 }

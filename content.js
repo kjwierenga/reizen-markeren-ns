@@ -232,7 +232,7 @@
       button { margin: 8px 8px 0 0; padding: 6px 12px; cursor: pointer; }
       .error { color: #b00020; }` });
     shadow.replaceChildren(style, element("div", { className: "panel" },
-      element("h1", { textContent: "ns-zakelijk" }), ...children));
+      element("h1", { textContent: "Zakelijk Markeren voor Mijn NS" }), ...children));
     if (!host.isConnected) document.body.append(host);
   }
 
