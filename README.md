@@ -1,0 +1,37 @@
+# ns-zakelijk-extension
+
+This Chromium extension marks the journeys of one month as business journeys ("Zakelijk") in Mijn NS Zakelijk. It is the browser version of the `ns-zakelijk` script.
+
+## Install
+
+1. Open `chrome://extensions`.
+2. Turn on "Developer mode".
+3. Select "Load unpacked" and choose this directory.
+
+After you change the code, select the reload button of the extension. Then reload the NS page.
+
+## Use
+
+1. Log in to Mijn NS Zakelijk. A panel appears at the bottom right.
+2. If necessary, select "Ga naar mijn reizen".
+3. Select the month and the number of working days each week. The default is the previous month and 5 days.
+4. Select "Toon reizen". The extension reads all pages. Do not use the tab during this time.
+5. Check the list and the day count.
+6. Select "Markeer N reizen als Zakelijk". The extension marks the journeys and then checks the month again.
+
+To stop, select "Stop".
+
+## Warnings
+
+- The button "Markeer Alles: Zakelijk" changes all journeys on a page, including journeys that are "Prive" or "WoonWerk". The label of each journey is shown in the list.
+- The day count does not subtract public holidays, vacation or sick days.
+- The extension depends on the structure of the NS website.
+- We did not check if the NS terms of use permit automation.
+
+## Data and permissions
+
+The extension runs only on `https://www.ns.nl/mijnnszakelijk/*` and asks for no other permissions. It sends no data. It keeps its progress in the session storage of the tab, and the number of working days in the local storage of the NS website.
+
+## Status
+
+The extension works on the NS website. NS can change the website, so check the result after a run.
