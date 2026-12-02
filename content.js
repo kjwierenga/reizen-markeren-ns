@@ -229,10 +229,16 @@
       h1 { font-size: 16px; margin: 0 0 8px; }
       pre { white-space: pre-wrap; font-size: 12px; }
       label { margin-right: 12px; }
-      button { margin: 8px 8px 0 0; padding: 6px 12px; cursor: pointer; }
+      div.actions { position: sticky; bottom: -16px; display: flex; justify-content: flex-end;
+        gap: 8px; margin: 0 -16px -16px; padding: 8px 16px 16px; background: #fff; }
+      button { padding: 6px 12px; cursor: pointer; }
       .error { color: #b00020; }` });
+    // Knoppen staan altijd rechtsonder, ook als de lijst schuift.
+    const isButton = (child) => child instanceof HTMLButtonElement;
     shadow.replaceChildren(style, element("div", { className: "panel" },
-      element("h1", { textContent: "Zakelijk Markeren voor Mijn NS" }), ...children));
+      element("h1", { textContent: "Zakelijk Markeren voor Mijn NS" }),
+      ...children.filter((child) => !isButton(child)),
+      element("div", { className: "actions" }, ...children.filter(isButton))));
     if (!host.isConnected) document.body.append(host);
   }
 
@@ -256,7 +262,7 @@
       ...(message ? [message] : []),
       element("label", {}, "Maand ", month),
       element("label", {}, "Werkdagen per week ", workdays),
-      element("div", {}, button("Toon reizen", start)),
+      button("Toon reizen", start),
     );
   }
 
@@ -277,7 +283,7 @@
           "Geen reizen te markeren." }),
         element("pre", { textContent: daySummary(state.travelled, state.month, state.workdays) }),
         ...(count ? [confirm] : []),
-        button("Sluiten", () => { clear(); showStart(); }),
+        button("Terug", () => { clear(); showStart(); }),
       );
     } else if (state.phase === "done") {
       showStart(element("p", {
