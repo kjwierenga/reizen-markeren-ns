@@ -8,12 +8,15 @@
 
   const TRAVEL_URL = "https://www.ns.nl/mijnnszakelijk/wicket/bookmarkable/" +
     "nl.ns.cupz.web.component.menu.HybrisTravelHistoryShortCutPage";
-  const STATE = "ns-zakelijk-state";
+  const STATE = "ns-zakelijk-state-4";
   const WORKDAYS = "ns-zakelijk-workdays";
   const CHOICE = "ns-zakelijk-choice";
   // Een onderbroken run mag later niet vanzelf verder klikken.
   const MAX_AGE = 2 * 60 * 1000;
   const RELOAD_TIMEOUT = 30 * 1000;
+  // NS toont een nieuwe markering niet altijd meteen. Zo vaak en zo lang wachten we.
+  const RETRIES = 5;
+  const RETRY_DELAY = 3 * 1000;
 
   // Een reis zonder keuze heeft een link voor elk van de drie keuzes.
   const TODO = 'a[title="Markeer als Zakenreis"]';
@@ -23,7 +26,12 @@
   const DEFAULT_CHOICE = "WoonWerk";
   const markAllLink = (choice) => $(`a[href$="showHideAllBusinessPrivate-${CHOICES[choice]}"]`);
   const DAY_FIELD = 'input[name="afterDateTime:dayField"]';
-  const TRAVEL = /Treinreizen|Bus, Tram en Metro/;
+  // Vanaf het begin, zodat bijv. "Correctietarieven Bus, Tram en Metro" niet meetelt.
+  const TRAIN = /^Treinreizen/;
+  const BTM = /^Bus, Tram en Metro/;
+  const CORRECTION = /^Correctietarieven/;
+  const category = (product) => TRAIN.test(product) ? "train" : BTM.test(product) ? "btm"
+    : CORRECTION.test(product) ? "correction" : "other";
   const REISTYPE = 'select[name="customerType"]';
   const ALLE = "";
   const ONBEKEND = "UNKNOWN"; // nog niet Zakelijk, Prive of WoonWerk
@@ -46,8 +54,9 @@
   function monthRange(month) {
     const [y, m] = month.split("-").map(Number);
     const first = new Date(y, m - 1, 1);
-    const last = new Date(y, m, 0);
-    return { first, last: last < today() ? last : today() };
+    const end = new Date(y, m, 0);
+    // Op de laatste dag zelf is de maand ook nog niet voorbij.
+    return { first, last: end < today() ? end : today(), incomplete: end >= today() };
   }
 
   function daySummary(travelled, month, workdays) {
@@ -59,21 +68,12 @@
     // Welke dagen je vrij bent is niet bekend, dus reken naar rato (halven naar boven).
     const expected = Math.floor((weekdays.length * workdays * 2 + 5) / 10);
     const travelDays = weekdays.filter((d) => travelled.includes(d)).length;
-    const lines = [
-      `Werkdagen t/m ${nlDay(last)} bij ${workdays} per week: ${expected}`,
-      `  gereisd:    ${travelDays}`,
-      `  thuiswerk:  ${Math.max(expected - travelDays, 0)}`,
-    ];
     const weekend = travelled.filter((day) => {
       const [d, m, y] = day.split("-").map(Number);
       return new Date(y, m - 1, d).getDay() % 6 === 0;
     }).sort();
-    if (weekend.length) {
-      lines.push("Gereisd in het weekend (niet meegeteld): " +
-        weekend.map((d) => d.slice(0, 5)).join(", "));
-    }
-    lines.push("Feestdagen, vakantie en ziekte zijn niet afgetrokken.");
-    return lines.join("\n");
+    return { expected, travelDays,
+      homeDays: Math.max(expected - travelDays, 0), weekend };
   }
 
   // --- de pagina lezen ---
@@ -89,10 +89,13 @@
   // Datum en reis inclusief tijden, om te vergelijken met de bevestigde lijst.
   const tripKey = (row) => texts(row, ".date, .product-type, .location").join(" | ");
 
+  // Een reis in losse onderdelen, om netjes te tonen.
   function describe(row) {
-    const places = texts(row, ".location")
-      .map((t) => t.replace(/^(Check-in en -uit:|\d{1,2}:\d{2})\s*/, ""));
-    return `${dateOf(row)}  ${texts(row, ".product-type").join(" ")}: ${places.join(" - ")}`;
+    const locations = texts(row, ".location");
+    const times = locations.map((t) => /^\d{1,2}:\d{2}/.exec(t)?.[0]).filter(Boolean);
+    const places = locations.map((t) => t.replace(/^(Check-in en -uit:|\d{1,2}:\d{2})\s*/, ""));
+    return { date: dateOf(row), product: texts(row, ".product-type").join(" "),
+      route: places.join(" → "), times: times.join(" – ") };
   }
 
   const activePage = () => Number($(".pages .active")?.textContent.trim() || 1);
@@ -147,6 +150,16 @@
     submitFilter({ ...state, phase });
   }
 
+  // Lees na een pauze opnieuw. Er wordt in die tijd niets gemarkeerd.
+  function retry(state) {
+    const next = { ...state, retries: (state.retries || 0) + 1 };
+    save(next);
+    show(next);
+    setTimeout(() => {
+      if (load()) run(() => submitFilter(next)); // niet als intussen op Stop is geklikt
+    }, RETRY_DELAY);
+  }
+
   // Verwerk de pagina die nu in beeld staat.
   function handlePage(state) {
     check($(DAY_FIELD), "Het datumfilter is er niet. Ben je nog ingelogd?");
@@ -161,13 +174,14 @@
 
     if (state.phase === "count") {
       for (const row of rows) {
-        if (TRAVEL.test(texts(row, ".product-type").join(" ")) &&
-            !state.travelled.includes(dateOf(row))) {
+        const kind = category(texts(row, ".product-type").join(" "));
+        state.counts[kind] += 1;
+        if ((kind === "train" || kind === "btm") && !state.travelled.includes(dateOf(row))) {
           state.travelled.push(dateOf(row));
         }
       }
     } else if (state.phase === "scan") {
-      state.found.push(...todo.map((r) => ({ key: tripKey(r), text: describe(r) })));
+      state.found.push(...todo.map((r) => ({ key: tripKey(r), ...describe(r) })));
     } else if (state.phase === "mark" && todo.length) {
       markPage(state, rows, todo);
       return;
@@ -183,11 +197,15 @@
       "In beeld staat een reis die al een keuze heeft. Gestopt.");
     const keys = todo.map(tripKey);
     const unsaved = keys.filter((k) => state.marked.includes(k));
+    if (unsaved.length && (state.retries || 0) < RETRIES) {
+      retry(state);
+      return;
+    }
     check(!unsaved.length, `Niet opgeslagen als ${state.choice}: ` + unsaved.join("; "));
     const unknown = keys.filter((k) => !state.approved.includes(k));
     check(!unknown.length, "Niet in de bevestigde lijst: " + unknown.join("; "));
     check(CHOICES[state.choice], "Onbekende keuze. Gestopt.");
-    clickAndWait({ ...state, marking: keys }, "marked", markAllLink(state.choice));
+    clickAndWait({ ...state, marking: keys, retries: 0 }, "marked", markAllLink(state.choice));
   }
 
   // Na "Markeer Alles": filter opnieuw en ga verder met de eerste pagina. Zo maakt het
@@ -217,10 +235,14 @@
       save(review);
       show(review);
     } else if (state.phase === "mark") {
-      startPass({ ...state, done: [] }, "verify");
+      startPass({ ...state, done: [], retries: 0 }, "verify");
     } else {
-      clear();
       const missing = state.approved.filter((k) => !state.done.includes(k));
+      if (missing.length && (state.retries || 0) < RETRIES) {
+        retry({ ...state, done: [] });
+        return;
+      }
+      clear();
       check(!missing.length,
         `Let op, niet als ${state.choice} gemarkeerd: ` + missing.join("; "));
       show({ ...state, phase: "done" });
@@ -257,39 +279,149 @@
     return select;
   }
 
-  function panel(...children) {
-    const style = element("style", { textContent: `
-      div.panel { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647;
-        width: min(560px, 90vw); max-height: 80vh; overflow: auto; padding: 16px;
-        background: #fff; color: #070721; border: 2px solid #003082; border-radius: 8px;
-        box-shadow: 0 4px 24px #0004; font: 14px/1.4 sans-serif; }
-      h1 { font-size: 16px; margin: 0 0 8px; }
-      pre { white-space: pre-wrap; font-size: 12px; }
-      label { margin-right: 12px; }
-      div.actions { position: sticky; bottom: -16px; display: flex; justify-content: flex-end;
-        flex-wrap: wrap; align-items: center;
-        gap: 8px; margin: 0 -16px -16px; padding: 8px 16px 16px; background: #fff; }
-      button { padding: 6px 12px; cursor: pointer; border: 1px solid #8a8a99; border-radius: 4px;
-        background: #fff; color: #070721; font: inherit; }
-      button.primary { padding: 8px 18px; border-color: #0063d3; background: #0063d3; color: #fff;
-        font-weight: bold; box-shadow: 0 2px 6px #0063d366; }
-      button.primary:hover { background: #004ea8; }
-      button:focus-visible { outline: 3px solid #ffc917; outline-offset: 2px; }
-      button:disabled { opacity: 0.5; cursor: default; }
-      .error { color: #b00020; }` });
-    // Knoppen (en de keuze erbij) staan altijd rechtsonder, ook als de lijst schuift.
-    const isButton = (child) =>
+  const STYLE = `
+    :host { all: initial; }
+    * { box-sizing: border-box; }
+    .panel { position: fixed; right: 16px; bottom: 16px; z-index: 2147483647;
+      display: flex; flex-direction: column; width: min(520px, calc(100vw - 32px));
+      max-height: min(720px, calc(100vh - 32px)); overflow: hidden; border-radius: 14px;
+      background: #fff; color: #17212b; box-shadow: 0 12px 40px #0003, 0 0 0 1px #0000001a;
+      font: 14px/1.45 system-ui, sans-serif; }
+    header { display: flex; align-items: center; gap: 10px; padding: 12px 16px;
+      background: #0f6e6e; color: #fff; }
+    h1 { margin: 0; font-size: 15px; font-weight: 600; }
+    header small { margin-left: auto; opacity: 0.85; font-size: 12px; }
+    .body { min-height: 0; overflow: auto; padding: 16px; }
+    .form { display: grid; gap: 12px; }
+    .form label { display: grid; grid-template-columns: 1fr 190px; align-items: center; gap: 12px; }
+    input, select { height: 34px; padding: 0 8px; border: 1px solid #c8d0d6; border-radius: 8px;
+      background: #fff; color: inherit; font: inherit; }
+    h2 { margin: 12px 0 4px; font-size: 12px; font-weight: 600; color: #5b6772; }
+    h2:first-child { margin-top: 0; }
+    ul { margin: 0; padding: 0; list-style: none; }
+    li { padding: 8px 10px; border: 1px solid #e3e8eb; border-bottom: 0; }
+    li:first-child { border-radius: 8px 8px 0 0; }
+    li:last-child { border-bottom: 1px solid #e3e8eb; border-radius: 0 0 8px 8px; }
+    li:only-child { border-radius: 8px; }
+    .route { font-weight: 500; }
+    .meta { color: #5b6772; font-size: 12px; }
+    .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tile { padding: 8px; border-radius: 10px; background: #eef6f6; text-align: center; }
+    .tile strong { display: block; font-size: 22px; line-height: 1.2; color: #0f6e6e; }
+    .tile span { font-size: 12px; color: #5b6772; }
+    .note { flex-basis: 100%; margin: 0; white-space: pre-line; font-size: 12px; color: #5b6772; }
+    .split { margin: 8px 0 16px; font-size: 13px; font-weight: 600; }
+    .banner { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px;
+      background: #e8f6ec; color: #1d6b34; }
+    .banner.error { background: #fdecee; color: #a1001c; }
+    .banner.warning { background: #fff4d6; color: #6b4a00; }
+    .empty { padding: 24px 0; text-align: center; color: #5b6772; }
+    .progress { display: flex; align-items: center; gap: 12px; margin: 0; }
+    .spinner { width: 20px; height: 20px; flex: none; border-radius: 50%;
+      border: 3px solid #d5e8e8; border-top-color: #0f6e6e; animation: spin 0.8s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    footer { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center;
+      gap: 8px; padding: 12px 16px; border-top: 1px solid #e3e8eb; background: #f7f9fa; }
+    footer label { display: flex; flex-basis: 100%; justify-content: flex-end;
+      align-items: center; gap: 8px; font-size: 13px; }
+    button { height: 36px; padding: 0 14px; cursor: pointer; border: 1px solid #c8d0d6;
+      border-radius: 8px; background: #fff; color: inherit; font: inherit; }
+    button:hover { background: #eef2f4; }
+    button.primary { border-color: #0f6e6e; background: #0f6e6e; color: #fff; font-weight: 600; }
+    button.primary:hover { background: #0b5656; }
+    :focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
+    button:disabled { opacity: 0.5; cursor: default; }`;
+
+  // Knoppen (en de keuze erbij) komen in de voet, de rest in het schuivende midden.
+  function panel(subtitle, ...children) {
+    const inFooter = (child) =>
       child instanceof HTMLButtonElement || child.classList?.contains("action");
-    shadow.replaceChildren(style, element("div", { className: "panel" },
-      element("h1", { textContent: "Reizen Markeren NS" }),
-      ...children.filter((child) => !isButton(child)),
-      element("div", { className: "actions" }, ...children.filter(isButton))));
+    shadow.replaceChildren(element("style", { textContent: STYLE }),
+      element("div", { className: "panel" },
+        element("header", {},
+          element("h1", { textContent: "Reizen Markeren NS" }),
+          element("small", { textContent: subtitle })),
+        element("div", { className: "body" }, ...children.filter((c) => !inFooter(c))),
+        element("footer", {}, ...children.filter(inFooter))));
     if (!host.isConnected) document.body.append(host);
+  }
+
+  const monthName = (month) => {
+    const [y, m] = month.split("-").map(Number);
+    return new Date(y, m - 1, 1).toLocaleDateString("nl-NL", { month: "long", year: "numeric" });
+  };
+
+  const weekday = (day) => {
+    const [d, m, y] = day.split("-").map(Number);
+    return new Date(y, m - 1, d).toLocaleDateString("nl-NL",
+      { weekday: "long", day: "numeric", month: "long" });
+  };
+
+  const reizen = (n) => `${n} ${n === 1 ? "reis" : "reizen"}`;
+
+  // Hoe de regels van de maand verdeeld zijn, zodat de aantallen na te rekenen zijn.
+  function split({ train, btm, correction, other }) {
+    const parts = [`${train} trein`, `${btm} bus/tram/metro`];
+    if (correction) parts.push(`${correction} ${correction === 1 ? "correctie" : "correcties"}`);
+    if (other) parts.push(`${other} overig`);
+    return element("p", { className: "split", textContent: parts.join(" · ") });
+  }
+
+  function incompleteWarning(month) {
+    const { last, incomplete } = monthRange(month);
+    if (!incomplete) return [];
+    return [element("p", { className: "banner warning" },
+      element("strong", { textContent: "Deze maand is nog niet compleet. " }),
+      `Getoond t/m ${nlDay(last)}. Er kunnen nog reizen bij komen; ` +
+      "controleer de maand na afloop opnieuw.")];
+  }
+
+  // De reizen, gegroepeerd per dag.
+  function tripList(trips) {
+    const days = new Map();
+    for (const trip of trips) {
+      if (!days.has(trip.date)) days.set(trip.date, []);
+      days.get(trip.date).push(trip);
+    }
+    return [...days].flatMap(([day, list]) => [
+      element("h2", { textContent: weekday(day) }),
+      element("ul", {}, ...list.map((trip) => element("li", {},
+        element("div", { className: "route", textContent: trip.route }),
+        element("div", { className: "meta",
+          textContent: [trip.times, trip.product].filter(Boolean).join(" · ") })))),
+    ]);
+  }
+
+  // Een hele maand heet gewoon bij haar naam. Anders de precieze dagen, vet.
+  function period(month) {
+    const { first, last, incomplete } = monthRange(month);
+    if (incomplete) {
+      return element("strong", { textContent: `${nlDay(first)} t/m ${nlDay(last)}` });
+    }
+    const name = monthName(month);
+    return name.charAt(0).toUpperCase() + name.slice(1);
+  }
+
+  function dayTiles(state) {
+    const days = daySummary(state.travelled, state.month, state.workdays);
+    const tile = (value, label) => element("div", { className: "tile" },
+      element("strong", { textContent: value }), element("span", { textContent: label }));
+    const weekend = days.weekend.length ? "Gereisd in het weekend (niet meegeteld): " +
+      days.weekend.map((d) => d.slice(0, 5)).join(", ") + ". " : "";
+    return [
+      element("div", { className: "tiles" }, tile(days.expected, "werkdagen"),
+        tile(days.travelDays, "gereisd"), tile(days.homeDays, "thuiswerk")),
+      element("p", { className: "note action" },
+        period(state.month),
+        `, bij ${state.workdays} werkdagen per week. ${weekend}` +
+        "\nFeestdagen, vakantie en ziekte zijn niet meegerekend."),
+    ];
   }
 
   function showStart(message) {
     if (!$(DAY_FIELD)) {
-      panel(button("Ga naar mijn reizen", () => location.assign(TRAVEL_URL)));
+      panel("", ...(message ? [message] : []),
+        button("Ga naar mijn reizen", () => location.assign(TRAVEL_URL), "primary"));
       return;
     }
     const month = element("input", { type: "month", value: previousMonth(),
@@ -304,19 +436,22 @@
       localStorage.setItem(WORKDAYS, workdays.value);
       localStorage.setItem(CHOICE, choice.value);
       startPass({ month: month.value, workdays: Number(workdays.value),
-        choice: choice.value, travelled: [] }, "count");
+        choice: choice.value, travelled: [],
+        counts: { train: 0, btm: 0, correction: 0, other: 0 } }, "count");
     });
     panel(
+      "",
       ...(message ? [message] : []),
-      element("label", {}, "Maand ", month),
-      element("label", {}, "Markeer als ", choice),
-      element("label", {}, "Werkdagen per week ", workdays),
+      element("div", { className: "form" },
+        element("label", {}, "Maand", month),
+        element("label", {}, "Markeer als", choice),
+        element("label", {}, "Werkdagen per week", workdays)),
       button("Toon reizen", start, "primary"),
     );
   }
 
   function showError(message) {
-    showStart(element("p", { className: "error", textContent: message }));
+    showStart(element("p", { className: "banner error", textContent: message }));
   }
 
   function show(state) {
@@ -337,20 +472,26 @@
         confirm.textContent = label();
       };
       panel(
-        element("pre", { textContent: state.found.map((t) => t.text).join("\n") ||
-          "Geen reizen te markeren." }),
-        element("pre", { textContent: daySummary(state.travelled, state.month, state.workdays) }),
+        `${monthName(state.month)}${monthRange(state.month).incomplete ? " (onvolledig)" : ""}` +
+          ` · ${reizen(state.counts.train + state.counts.btm)}, ${count} te markeren`,
+        ...incompleteWarning(state.month),
+        ...dayTiles(state),
+        split(state.counts),
+        ...(count ? tripList(state.found) :
+          [element("p", { className: "empty", textContent: "Geen reizen te markeren." })]),
         ...(count ? [element("label", { className: "action" }, "Markeer als ", choice), confirm] : []),
         button("Terug", () => { clear(); showStart(); }),
       );
     } else if (state.phase === "done") {
-      showStart(element("p", {
+      showStart(element("p", { className: "banner",
         textContent: `Alle ${state.approved.length} reizen zijn gemarkeerd als ${state.choice}.` }));
     } else {
       const doing = { count: "Reisdagen tellen", scan: "Reizen lezen", mark: "Markeren",
         verify: "Controleren" };
-      panel(element("p", { textContent:
-        `${doing[state.phase]} van ${state.month}, pagina ${state.page || 1}…` }), stop);
+      panel(monthName(state.month), element("p", { className: "progress" },
+        element("span", { className: "spinner" }),
+        state.retries ? `Wachten tot NS de markering toont (${state.retries}/${RETRIES})…`
+          : `${doing[state.phase]}, pagina ${state.page || 1}…`), stop);
     }
   }
 
