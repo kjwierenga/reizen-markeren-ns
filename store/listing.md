@@ -18,7 +18,7 @@ Wat je doet:
 3. Controleer de lijst met reizen zonder keuze (Reistype: Onbekend). Hier kun je de markering nog aanpassen.
 4. Bevestig. De extensie markeert de reizen met je keuze en controleert het resultaat.
 
-Je ziet ook op hoeveel werkdagen je reisde en hoeveel werkdagen overblijven als thuiswerkdag. Feestdagen, vakantie en ziekte worden niet afgetrokken.
+Je ziet ook op hoeveel werkdagen je reisde en hoeveel werkdagen overblijven als thuiswerkdag. Feestdagen, vakantie en ziekte worden niet meegerekend.
 
 Let op:
 - Alleen reizen zonder keuze worden gemarkeerd. Reizen die je al op Zakelijk, Prive of WoonWerk hebt gezet, blijven zoals ze zijn.
