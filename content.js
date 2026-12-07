@@ -11,6 +11,7 @@
   const STATE = "ns-zakelijk-state-4";
   const WORKDAYS = "ns-zakelijk-workdays";
   const CHOICE = "ns-zakelijk-choice";
+  const MONTH = "ns-zakelijk-month";
   const MINIMISED = "ns-zakelijk-minimised";
   // Een onderbroken run mag later niet vanzelf verder klikken.
   const MAX_AGE = 2 * 60 * 1000;
@@ -275,6 +276,14 @@
   const button = (label, onclick, className = "") =>
     element("button", { type: "button", textContent: label, onclick, className });
 
+  // De gekozen maand geldt tot de kalendermaand verandert. Daarna is de vorige maand
+  // weer de standaard, anders staat bij de volgende ronde de oude maand er nog.
+  const thisMonth = () => isoDay(today()).slice(0, 7);
+  function rememberedMonth() {
+    const [chosenIn, month] = (localStorage.getItem(MONTH) || "").split(" ");
+    return chosenIn === thisMonth() ? month : null;
+  }
+
   function choiceSelect(selected) {
     const select = element("select", { name: "choice" },
       ...Object.keys(CHOICES).map((c) => element("option", { value: c, textContent: c })));
@@ -456,8 +465,9 @@
         button("Ga naar mijn reizen", () => location.assign(TRAVEL_URL), "primary"));
       return;
     }
-    const month = element("input", { type: "month", value: previousMonth(),
-      max: isoDay(today()).slice(0, 7) });
+    const month = element("input", { type: "month",
+      value: rememberedMonth() || previousMonth(),
+      max: thisMonth() });
     const workdays = element("select", {},
       ...[1, 2, 3, 4, 5].map((n) => element("option", { value: n, textContent: n })));
     workdays.value = localStorage.getItem(WORKDAYS) || "5";
@@ -467,6 +477,7 @@
       check(monthRange(month.value).first <= today(), "Die maand ligt in de toekomst.");
       localStorage.setItem(WORKDAYS, workdays.value);
       localStorage.setItem(CHOICE, choice.value);
+      localStorage.setItem(MONTH, `${thisMonth()} ${month.value}`);
       startPass({ month: month.value, workdays: Number(workdays.value),
         choice: choice.value, travelled: [],
         counts: { train: 0, btm: 0, correction: 0, other: 0 } }, "count");

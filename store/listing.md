@@ -14,7 +14,7 @@ Moet je elke maand je reizen verantwoorden in Mijn NS Zakelijk? Deze extensie be
 
 Wat je doet:
 1. Log in op Mijn NS Zakelijk en open je reizen.
-2. Kies de maand en de markering. Standaard zijn dat de vorige maand en WoonWerk. De extensie onthoudt je markering.
+2. Kies de maand en de markering. De eerste keer zijn dat de vorige maand en WoonWerk. De extensie onthoudt je keuzes. De gekozen maand onthoudt ze tot de volgende kalendermaand.
 3. Controleer de lijst met reizen zonder keuze (Reistype: Onbekend). Hier kun je de markering nog aanpassen.
 4. Bevestig. De extensie markeert de reizen met je keuze en controleert het resultaat.
 

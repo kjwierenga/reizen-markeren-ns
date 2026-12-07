@@ -8,7 +8,7 @@ Reizen Markeren NS is een onafhankelijke browserextensie. Ze is niet van NS.
 
 **Wat ze daarmee doet:** ze toont de reizen, telt reisdagen en markeert de reizen na jouw bevestiging met de keuze die jij maakt.
 
-**Wat ze bewaart:** de voortgang van een run, inclusief de reizenlijst, staat in de sessionStorage van het tabblad. Je gekozen markering en het aantal werkdagen per week staan in de localStorage. Beide horen bij de website www.ns.nl, dus scripts op die website kunnen ze lezen. De voortgang verdwijnt als je het tabblad sluit.
+**Wat ze bewaart:** de voortgang van een run, inclusief de reizenlijst, staat in de sessionStorage van het tabblad. Je gekozen maand, je markering, het aantal werkdagen per week en of het venster is geminimaliseerd staan in de localStorage. Beide horen bij de website www.ns.nl, dus scripts op die website kunnen ze lezen. De voortgang verdwijnt als je het tabblad sluit.
 
 **Wat ze verstuurt:** niets. De extensie stuurt geen gegevens naar de maker of naar derden. Het markeren gebeurt door op de knoppen van de NS-website te klikken.
 
