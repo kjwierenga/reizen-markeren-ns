@@ -23,6 +23,8 @@ After you change the code, select the reload button of the extension. Then reloa
 
 To stop, select "Stop".
 
+To make the panel small, select "–" in the title bar. Select "+" to open it again. The panel opens by itself when it shows the list, a result or an error.
+
 ## Warnings
 
 - The extension marks only journeys with no selection ("Reistype: Onbekend"). It does not change journeys that are "Zakelijk", "Prive" or "WoonWerk". NS gives no way to clear a mark, so check the mark before you confirm.

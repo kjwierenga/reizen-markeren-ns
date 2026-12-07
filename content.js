@@ -11,6 +11,7 @@
   const STATE = "ns-zakelijk-state-4";
   const WORKDAYS = "ns-zakelijk-workdays";
   const CHOICE = "ns-zakelijk-choice";
+  const MINIMISED = "ns-zakelijk-minimised";
   // Een onderbroken run mag later niet vanzelf verder klikken.
   const MAX_AGE = 2 * 60 * 1000;
   const RELOAD_TIMEOUT = 30 * 1000;
@@ -233,6 +234,7 @@
     } else if (state.phase === "scan") {
       const review = { ...state, phase: "review", expect: null };
       save(review);
+      setMinimised(false);
       show(review);
     } else if (state.phase === "mark") {
       startPass({ ...state, done: [], retries: 0 }, "verify");
@@ -245,6 +247,7 @@
       clear();
       check(!missing.length,
         `Let op, niet als ${state.choice} gemarkeerd: ` + missing.join("; "));
+      setMinimised(false);
       show({ ...state, phase: "done" });
     }
   }
@@ -291,6 +294,13 @@
       background: #0f6e6e; color: #fff; }
     h1 { margin: 0; font-size: 15px; font-weight: 600; }
     header small { margin-left: auto; opacity: 0.85; font-size: 12px; }
+    header button.minimise { flex: none; width: 28px; height: 28px; padding: 0; border: 0;
+      background: #ffffff26; color: #fff; font-size: 18px; line-height: 1; }
+    header button.minimise:hover { background: #ffffff4d; }
+    .panel.minimised { width: auto; }
+    .panel.minimised .body, .panel.minimised footer, .panel.minimised header small {
+      display: none; }
+    .panel.minimised header button.minimise { margin-left: 12px; }
     .body { min-height: 0; overflow: auto; padding: 16px; }
     .form { display: grid; gap: 12px; }
     .form label { display: grid; grid-template-columns: 1fr 190px; align-items: center; gap: 12px; }
@@ -310,12 +320,15 @@
     .tile strong { display: block; font-size: 22px; line-height: 1.2; color: #0f6e6e; }
     .tile span { font-size: 12px; color: #5b6772; }
     .note { flex-basis: 100%; margin: 0; white-space: pre-line; font-size: 12px; color: #5b6772; }
-    .split { margin: 8px 0 16px; font-size: 13px; font-weight: 600; }
+    .split { margin: 16px 0; text-align: center; font-size: 13px; font-weight: 600; }
     .banner { margin: 0 0 12px; padding: 10px 12px; border-radius: 8px;
       background: #e8f6ec; color: #1d6b34; }
     .banner.error { background: #fdecee; color: #a1001c; }
     .banner.warning { background: #fff4d6; color: #6b4a00; }
     .empty { padding: 24px 0; text-align: center; color: #5b6772; }
+    /* Zonder reizen horen de verdeling en de melding bij elkaar. */
+    .split:has(+ .empty) { margin: 32px 0 4px; }
+    .split + .empty { margin: 0; padding-top: 0; }
     .progress { display: flex; align-items: center; gap: 12px; margin: 0; }
     .spinner { width: 20px; height: 20px; flex: none; border-radius: 50%;
       border: 3px solid #d5e8e8; border-top-color: #0f6e6e; animation: spin 0.8s linear infinite; }
@@ -332,17 +345,38 @@
     :focus-visible { outline: 3px solid #f2b705; outline-offset: 2px; }
     button:disabled { opacity: 0.5; cursor: default; }`;
 
+  const setMinimised = (minimised) => localStorage.setItem(MINIMISED, minimised ? "1" : "");
+
+  // Klapt het paneel in tot alleen de titelbalk, en weer uit.
+  function minimiseButton() {
+    const toggle = button("", () => {
+      setMinimised(!localStorage.getItem(MINIMISED));
+      apply();
+    }, "minimise");
+    function apply() {
+      const minimised = Boolean(localStorage.getItem(MINIMISED));
+      shadow.querySelector(".panel").classList.toggle("minimised", minimised);
+      toggle.textContent = minimised ? "+" : "–";
+      toggle.title = minimised ? "Uitklappen" : "Minimaliseren";
+      toggle.ariaLabel = toggle.title;
+    }
+    return { toggle, apply };
+  }
+
   // Knoppen (en de keuze erbij) komen in de voet, de rest in het schuivende midden.
   function panel(subtitle, ...children) {
     const inFooter = (child) =>
       child instanceof HTMLButtonElement || child.classList?.contains("action");
+    const minimise = minimiseButton();
     shadow.replaceChildren(element("style", { textContent: STYLE }),
       element("div", { className: "panel" },
         element("header", {},
           element("h1", { textContent: "Reizen Markeren NS" }),
-          element("small", { textContent: subtitle })),
+          element("small", { textContent: subtitle }),
+          minimise.toggle),
         element("div", { className: "body" }, ...children.filter((c) => !inFooter(c))),
         element("footer", {}, ...children.filter(inFooter))));
+    minimise.apply();
     if (!host.isConnected) document.body.append(host);
   }
 
@@ -371,7 +405,8 @@
     const { last, incomplete } = monthRange(month);
     if (!incomplete) return [];
     return [element("p", { className: "banner warning" },
-      element("strong", { textContent: "Deze maand is nog niet compleet. " }),
+      element("strong", { textContent: "Deze maand is nog niet compleet." }),
+      element("br"),
       `Getoond t/m ${nlDay(last)}. Er kunnen nog reizen bij komen; ` +
       "controleer de maand na afloop opnieuw.")];
   }
@@ -451,6 +486,7 @@
   }
 
   function showError(message) {
+    setMinimised(false);
     showStart(element("p", { className: "banner error", textContent: message }));
   }
 
