@@ -4,6 +4,8 @@ This is an independent project. It is not made or approved by NS.
 
 This Chromium extension marks the journeys of one month as "WoonWerk", "Zakelijk" or "Prive" in Mijn NS Zakelijk.
 
+![The panel of the extension shows the day count and the journeys to mark. The data in this example is not real.](store/screenshot.png)
+
 ## Install
 
 1. Open `chrome://extensions`.
@@ -35,7 +37,7 @@ To make the panel small, select "–" in the title bar. Select "+" to open it ag
 
 ## Data and permissions
 
-The extension runs only on `https://www.ns.nl/mijnnszakelijk/*` and asks for no other permissions. It sends no data. It keeps its progress in the session storage of the tab, and your mark and number of working days in the local storage of the NS website.
+The extension runs only on `https://www.ns.nl/mijnnszakelijk/*` and asks for no other permissions. It sends no data. It keeps its progress in the session storage of the tab. In the local storage of the NS website, it keeps your month, your mark, your number of working days and the minimised state of the panel.
 
 ## Status
 
