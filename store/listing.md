@@ -15,13 +15,13 @@ Moet je elke maand je zakelijke reizen verantwoorden in Mijn NS Zakelijk? Deze e
 Wat je doet:
 1. Log in op Mijn NS Zakelijk en open je reizen.
 2. Kies de maand. Standaard is dat de vorige maand.
-3. Controleer de lijst met reizen die nog niet op Zakelijk staan.
+3. Controleer de lijst met reizen zonder keuze (Reistype: Onbekend).
 4. Bevestig. De extensie markeert de reizen en controleert het resultaat.
 
 Je ziet ook op hoeveel werkdagen je reisde en hoeveel werkdagen overblijven als thuiswerkdag. Feestdagen, vakantie en ziekte worden niet afgetrokken.
 
 Let op:
-- Na je bevestiging worden alle reizen in de lijst Zakelijk, ook reizen die op Prive of WoonWerk staan.
+- Alleen reizen zonder keuze worden Zakelijk. Reizen die je al op Zakelijk, Prive of WoonWerk hebt gezet, blijven zoals ze zijn.
 - Controleer het resultaat. Je blijft zelf verantwoordelijk voor je administratie.
 - De extensie hangt af van de opbouw van de NS-website en kan stoppen met werken als die verandert.
 

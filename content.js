@@ -19,6 +19,11 @@
   const MARK_ALL = 'a[href$="showHideAllBusinessPrivate-allBusiness"]';
   const DAY_FIELD = 'input[name="afterDateTime:dayField"]';
   const TRAVEL = /Treinreizen|Bus, Tram en Metro/;
+  const REISTYPE = 'select[name="customerType"]';
+  const ALLE = "";
+  const ONBEKEND = "UNKNOWN"; // nog niet Zakelijk, Prive of WoonWerk
+  // Elke fase leest of markeert met haar eigen filter "Reistype".
+  const FILTER = { count: ALLE, scan: ONBEKEND, mark: ONBEKEND, verify: ALLE };
 
   // --- datums ---
 
@@ -82,9 +87,7 @@
   function describe(row) {
     const places = texts(row, ".location")
       .map((t) => t.replace(/^(Check-in en -uit:|\d{1,2}:\d{2})\s*/, ""));
-    const label = texts(row, ".facet-on").join(" ") || "geen label";
-    return `${dateOf(row)}  ${texts(row, ".product-type").join(" ")}: ` +
-      `${places.join(" - ")}  [${label}]`;
+    return `${dateOf(row)}  ${texts(row, ".product-type").join(" ")}: ${places.join(" - ")}`;
   }
 
   const activePage = () => Number($(".pages .active")?.textContent.trim() || 1);
@@ -128,6 +131,8 @@
         $(`input[name="${prefix}:${field}Field"]`).value = values[i];
       });
     }
+    check($(REISTYPE), "Het filter Reistype is er niet. Is de NS-site veranderd?");
+    $(REISTYPE).value = FILTER[state.phase];
     const button = $$('input[type="submit"]')
       .find((e) => e.value === "Bekijk reizen en transacties");
     clickAndWait({ ...state, page: 1, found: [] }, "page", button);
@@ -137,9 +142,10 @@
     submitFilter({ ...state, phase });
   }
 
-  // Verwerk de pagina die nu in beeld staat: lezen, en in de markeerfase markeren.
+  // Verwerk de pagina die nu in beeld staat.
   function handlePage(state) {
     check($(DAY_FIELD), "Het datumfilter is er niet. Ben je nog ingelogd?");
+    check($(REISTYPE)?.value === FILTER[state.phase], "Het filter Reistype klopt niet. Gestopt.");
     check(activePage() === state.page, `Verwacht pagina ${state.page}. Gestopt.`);
     const [year, month] = state.month.split("-");
     const inMonth = new RegExp(`^\\d{2}-${month}-${year}$`);
@@ -148,30 +154,43 @@
       "De lijst toont reizen van buiten de maand. Gestopt.");
     const todo = rows.filter((r) => $(TODO, r));
 
-    if (state.phase === "scan") {
+    if (state.phase === "count") {
       for (const row of rows) {
-        if (TRAVEL.test(texts(row, ".product-type").join(" "))) {
-          if (!state.travelled.includes(dateOf(row))) state.travelled.push(dateOf(row));
+        if (TRAVEL.test(texts(row, ".product-type").join(" ")) &&
+            !state.travelled.includes(dateOf(row))) {
+          state.travelled.push(dateOf(row));
         }
       }
-    }
-    if (state.phase === "mark" && todo.length) {
-      const unknown = todo.map(tripKey).filter((k) => !state.approved.includes(k));
-      check(!unknown.length, "Niet in de bevestigde lijst: " + unknown.join("; "));
-      clickAndWait({ ...state, marking: todo.map(tripKey) }, "marked", $(MARK_ALL));
+    } else if (state.phase === "scan") {
+      state.found.push(...todo.map((r) => ({ key: tripKey(r), text: describe(r) })));
+    } else if (state.phase === "mark" && todo.length) {
+      markPage(state, rows, todo);
       return;
+    } else if (state.phase === "verify") {
+      state.done.push(...rows.filter(isZakelijk).map(tripKey));
     }
-    state.found.push(...todo.map((r) => ({ key: tripKey(r), text: describe(r) })));
     nextPage(state);
   }
 
-  // Kijk op de herladen pagina of "Zakelijk" echt aan staat.
-  function verifyMarked(state) {
-    check(activePage() === state.page, "Na het markeren sta je op een andere pagina.");
-    const done = journeys().filter(isZakelijk).map(tripKey);
-    const missing = state.marking.filter((k) => !done.includes(k));
-    check(!missing.length, "Niet als Zakelijk gemarkeerd: " + missing.join("; "));
-    nextPage(state);
+  // "Markeer Alles" raakt elke reis in beeld, dus eerst alles in beeld controleren.
+  function markPage(state, rows, todo) {
+    check(rows.every((r) => !$(".facet-on", r)),
+      "In beeld staat een reis die al een keuze heeft. Gestopt.");
+    const keys = todo.map(tripKey);
+    const unsaved = keys.filter((k) => state.marked.includes(k));
+    check(!unsaved.length, "Niet opgeslagen als Zakelijk: " + unsaved.join("; "));
+    const unknown = keys.filter((k) => !state.approved.includes(k));
+    check(!unknown.length, "Niet in de bevestigde lijst: " + unknown.join("; "));
+    clickAndWait({ ...state, marking: keys }, "marked", $(MARK_ALL));
+  }
+
+  // Na "Markeer Alles": filter opnieuw en ga verder met de eerste pagina. Zo maakt het
+  // niet uit of gemarkeerde reizen meteen uit de lijst verdwijnen.
+  function afterMark(state) {
+    const wrong = journeys().filter((r) =>
+      state.marking.includes(tripKey(r)) && $(".facet-on", r) && !isZakelijk(r));
+    check(!wrong.length, "Anders gemarkeerd dan Zakelijk: " + wrong.map(tripKey).join("; "));
+    submitFilter({ ...state, marked: [...state.marked, ...state.marking] });
   }
 
   function nextPage(state) {
@@ -184,15 +203,18 @@
   }
 
   function finishPass(state) {
-    if (state.phase === "scan") {
+    if (state.phase === "count") {
+      startPass(state, "scan");
+    } else if (state.phase === "scan") {
       const review = { ...state, phase: "review", expect: null };
       save(review);
       show(review);
     } else if (state.phase === "mark") {
-      startPass(state, "verify");
+      startPass({ ...state, done: [] }, "verify");
     } else {
       clear();
-      check(!state.found.length, `Let op: ${state.found.length} reizen zijn niet gemarkeerd.`);
+      const missing = state.approved.filter((k) => !state.done.includes(k));
+      check(!missing.length, "Let op, niet als Zakelijk gemarkeerd: " + missing.join("; "));
       show({ ...state, phase: "done" });
     }
   }
@@ -256,7 +278,7 @@
       check(/^\d{4}-\d{2}$/.test(month.value), "Kies een maand.");
       check(monthRange(month.value).first <= today(), "Die maand ligt in de toekomst.");
       localStorage.setItem(WORKDAYS, workdays.value);
-      startPass({ month: month.value, workdays: Number(workdays.value), travelled: [] }, "scan");
+      startPass({ month: month.value, workdays: Number(workdays.value), travelled: [] }, "count");
     });
     panel(
       ...(message ? [message] : []),
@@ -276,7 +298,7 @@
       const count = state.found.length;
       const confirm = button(`Markeer ${count} reizen als Zakelijk`, () => run(() => {
         confirm.disabled = true;
-        startPass({ ...state, approved: state.found.map((t) => t.key) }, "mark");
+        startPass({ ...state, approved: state.found.map((t) => t.key), marked: [] }, "mark");
       }));
       panel(
         element("pre", { textContent: state.found.map((t) => t.text).join("\n") ||
@@ -289,7 +311,8 @@
       showStart(element("p", {
         textContent: `Alle ${state.approved.length} reizen zijn gemarkeerd.` }));
     } else {
-      const doing = { scan: "Reizen lezen", mark: "Markeren", verify: "Controleren" };
+      const doing = { count: "Reisdagen tellen", scan: "Reizen lezen", mark: "Markeren",
+        verify: "Controleren" };
       panel(element("p", { textContent:
         `${doing[state.phase]} van ${state.month}, pagina ${state.page || 1}…` }), stop);
     }
@@ -307,6 +330,6 @@
     showError("Een eerdere run is onderbroken. Er is niet verder geklikt.");
   } else {
     show(state);
-    run(() => (state.expect === "marked" ? verifyMarked : handlePage)(state));
+    run(() => (state.expect === "marked" ? afterMark : handlePage)(state));
   }
 })();

@@ -17,7 +17,7 @@ After you change the code, select the reload button of the extension. Then reloa
 1. Log in to Mijn NS Zakelijk. A panel appears at the bottom right.
 2. If necessary, select "Ga naar mijn reizen".
 3. Select the month and the number of working days each week. The default is the previous month and 5 days.
-4. Select "Toon reizen". The extension reads all pages. Do not use the tab during this time.
+4. Select "Toon reizen". The extension reads all pages. Do not use the tab during this time. It counts the travel days with "Reistype: Alle". It lists the journeys to mark with "Reistype: Onbekend".
 5. Check the list and the day count.
 6. Select "Markeer N reizen als Zakelijk". The extension marks the journeys and then checks the month again.
 
@@ -25,7 +25,8 @@ To stop, select "Stop".
 
 ## Warnings
 
-- The button "Markeer Alles: Zakelijk" changes all journeys on a page, including journeys that are "Prive" or "WoonWerk". The label of each journey is shown in the list.
+- The extension marks only journeys with no selection ("Reistype: Onbekend"). It does not change journeys that are "Zakelijk", "Prive" or "WoonWerk".
+- The day count includes all travel, also journeys that are "Prive".
 - The day count does not subtract public holidays, vacation or sick days.
 - The extension depends on the structure of the NS website.
 - We did not check if the NS terms of use permit automation.
