@@ -1,4 +1,4 @@
-// Markeer de reizen van een maand in Mijn NS Zakelijk als zakelijk.
+// Markeer de reizen van een maand in Mijn NS Zakelijk als WoonWerk, Zakelijk of Prive.
 //
 // Elke klik op de NS-site laadt de hele pagina opnieuw. Daarom staat de voortgang
 // in sessionStorage (per tabblad) en doet elke geladen pagina precies één stap.
@@ -10,13 +10,18 @@
     "nl.ns.cupz.web.component.menu.HybrisTravelHistoryShortCutPage";
   const STATE = "ns-zakelijk-state";
   const WORKDAYS = "ns-zakelijk-workdays";
+  const CHOICE = "ns-zakelijk-choice";
   // Een onderbroken run mag later niet vanzelf verder klikken.
   const MAX_AGE = 2 * 60 * 1000;
   const RELOAD_TIMEOUT = 30 * 1000;
 
+  // Een reis zonder keuze heeft een link voor elk van de drie keuzes.
   const TODO = 'a[title="Markeer als Zakenreis"]';
-  // "Markeer Alles: Zakelijk" geldt voor de reizen die in beeld staan (één pagina).
-  const MARK_ALL = 'a[href$="showHideAllBusinessPrivate-allBusiness"]';
+  // "Markeer Alles" geldt voor de reizen die in beeld staan (één pagina).
+  // De sleutel is de tekst op de NS-site, de waarde het einde van de link.
+  const CHOICES = { WoonWerk: "allCommuting", Zakelijk: "allBusiness", Prive: "allPrivate" };
+  const DEFAULT_CHOICE = "WoonWerk";
+  const markAllLink = (choice) => $(`a[href$="showHideAllBusinessPrivate-${CHOICES[choice]}"]`);
   const DAY_FIELD = 'input[name="afterDateTime:dayField"]';
   const TRAVEL = /Treinreizen|Bus, Tram en Metro/;
   const REISTYPE = 'select[name="customerType"]';
@@ -80,7 +85,7 @@
 
   const journeys = () => $$("tr.journey");
   const dateOf = (row) => texts(row, ".date").join(" ");
-  const isZakelijk = (row) => texts(row, ".facet-on").includes("Zakelijk");
+  const isMarked = (row, choice) => texts(row, ".facet-on").includes(choice);
   // Datum en reis inclusief tijden, om te vergelijken met de bevestigde lijst.
   const tripKey = (row) => texts(row, ".date, .product-type, .location").join(" | ");
 
@@ -167,7 +172,7 @@
       markPage(state, rows, todo);
       return;
     } else if (state.phase === "verify") {
-      state.done.push(...rows.filter(isZakelijk).map(tripKey));
+      state.done.push(...rows.filter((r) => isMarked(r, state.choice)).map(tripKey));
     }
     nextPage(state);
   }
@@ -178,18 +183,20 @@
       "In beeld staat een reis die al een keuze heeft. Gestopt.");
     const keys = todo.map(tripKey);
     const unsaved = keys.filter((k) => state.marked.includes(k));
-    check(!unsaved.length, "Niet opgeslagen als Zakelijk: " + unsaved.join("; "));
+    check(!unsaved.length, `Niet opgeslagen als ${state.choice}: ` + unsaved.join("; "));
     const unknown = keys.filter((k) => !state.approved.includes(k));
     check(!unknown.length, "Niet in de bevestigde lijst: " + unknown.join("; "));
-    clickAndWait({ ...state, marking: keys }, "marked", $(MARK_ALL));
+    check(CHOICES[state.choice], "Onbekende keuze. Gestopt.");
+    clickAndWait({ ...state, marking: keys }, "marked", markAllLink(state.choice));
   }
 
   // Na "Markeer Alles": filter opnieuw en ga verder met de eerste pagina. Zo maakt het
   // niet uit of gemarkeerde reizen meteen uit de lijst verdwijnen.
   function afterMark(state) {
     const wrong = journeys().filter((r) =>
-      state.marking.includes(tripKey(r)) && $(".facet-on", r) && !isZakelijk(r));
-    check(!wrong.length, "Anders gemarkeerd dan Zakelijk: " + wrong.map(tripKey).join("; "));
+      state.marking.includes(tripKey(r)) && $(".facet-on", r) && !isMarked(r, state.choice));
+    check(!wrong.length,
+      `Anders gemarkeerd dan ${state.choice}: ` + wrong.map(tripKey).join("; "));
     submitFilter({ ...state, marked: [...state.marked, ...state.marking] });
   }
 
@@ -214,7 +221,8 @@
     } else {
       clear();
       const missing = state.approved.filter((k) => !state.done.includes(k));
-      check(!missing.length, "Let op, niet als Zakelijk gemarkeerd: " + missing.join("; "));
+      check(!missing.length,
+        `Let op, niet als ${state.choice} gemarkeerd: ` + missing.join("; "));
       show({ ...state, phase: "done" });
     }
   }
@@ -274,15 +282,22 @@
     const workdays = element("select", {},
       ...[1, 2, 3, 4, 5].map((n) => element("option", { value: n, textContent: n })));
     workdays.value = localStorage.getItem(WORKDAYS) || "5";
+    const choice = element("select", { name: "choice" },
+      ...Object.keys(CHOICES).map((c) => element("option", { value: c, textContent: c })));
+    const saved = localStorage.getItem(CHOICE);
+    choice.value = Object.hasOwn(CHOICES, saved) ? saved : DEFAULT_CHOICE;
     const start = () => run(() => {
       check(/^\d{4}-\d{2}$/.test(month.value), "Kies een maand.");
       check(monthRange(month.value).first <= today(), "Die maand ligt in de toekomst.");
       localStorage.setItem(WORKDAYS, workdays.value);
-      startPass({ month: month.value, workdays: Number(workdays.value), travelled: [] }, "count");
+      localStorage.setItem(CHOICE, choice.value);
+      startPass({ month: month.value, workdays: Number(workdays.value),
+        choice: choice.value, travelled: [] }, "count");
     });
     panel(
       ...(message ? [message] : []),
       element("label", {}, "Maand ", month),
+      element("label", {}, "Markeer als ", choice),
       element("label", {}, "Werkdagen per week ", workdays),
       button("Toon reizen", start),
     );
@@ -296,7 +311,7 @@
     const stop = button("Stop", () => { clear(); location.reload(); });
     if (state.phase === "review") {
       const count = state.found.length;
-      const confirm = button(`Markeer ${count} reizen als Zakelijk`, () => run(() => {
+      const confirm = button(`Markeer ${count} reizen als ${state.choice}`, () => run(() => {
         confirm.disabled = true;
         startPass({ ...state, approved: state.found.map((t) => t.key), marked: [] }, "mark");
       }));
@@ -309,7 +324,7 @@
       );
     } else if (state.phase === "done") {
       showStart(element("p", {
-        textContent: `Alle ${state.approved.length} reizen zijn gemarkeerd.` }));
+        textContent: `Alle ${state.approved.length} reizen zijn gemarkeerd als ${state.choice}.` }));
     } else {
       const doing = { count: "Reisdagen tellen", scan: "Reizen lezen", mark: "Markeren",
         verify: "Controleren" };

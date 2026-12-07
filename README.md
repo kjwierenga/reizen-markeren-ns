@@ -2,7 +2,7 @@
 
 This is an independent project. It is not made or approved by NS.
 
-This Chromium extension marks the journeys of one month as business journeys ("Zakelijk") in Mijn NS Zakelijk.
+This Chromium extension marks the journeys of one month as "WoonWerk", "Zakelijk" or "Prive" in Mijn NS Zakelijk.
 
 ## Install
 
@@ -16,16 +16,16 @@ After you change the code, select the reload button of the extension. Then reloa
 
 1. Log in to Mijn NS Zakelijk. A panel appears at the bottom right.
 2. If necessary, select "Ga naar mijn reizen".
-3. Select the month and the number of working days each week. The default is the previous month and 5 days.
+3. Select the month, the mark and the number of working days each week. The defaults are the previous month, "WoonWerk" and 5 days. The extension remembers your mark and your number of working days.
 4. Select "Toon reizen". The extension reads all pages. Do not use the tab during this time. It counts the travel days with "Reistype: Alle". It lists the journeys to mark with "Reistype: Onbekend".
 5. Check the list and the day count.
-6. Select "Markeer N reizen als Zakelijk". The extension marks the journeys and then checks the month again.
+6. Select "Markeer N reizen als ...". The button shows the mark that you chose. The extension marks the journeys and then checks the month again.
 
 To stop, select "Stop".
 
 ## Warnings
 
-- The extension marks only journeys with no selection ("Reistype: Onbekend"). It does not change journeys that are "Zakelijk", "Prive" or "WoonWerk".
+- The extension marks only journeys with no selection ("Reistype: Onbekend"). It does not change journeys that are "Zakelijk", "Prive" or "WoonWerk". NS gives no way to clear a mark, so check the mark before you confirm.
 - The day count includes all travel, also journeys that are "Prive".
 - The day count does not subtract public holidays, vacation or sick days.
 - The extension depends on the structure of the NS website.
@@ -33,7 +33,7 @@ To stop, select "Stop".
 
 ## Data and permissions
 
-The extension runs only on `https://www.ns.nl/mijnnszakelijk/*` and asks for no other permissions. It sends no data. It keeps its progress in the session storage of the tab, and the number of working days in the local storage of the NS website.
+The extension runs only on `https://www.ns.nl/mijnnszakelijk/*` and asks for no other permissions. It sends no data. It keeps its progress in the session storage of the tab, and your mark and number of working days in the local storage of the NS website.
 
 ## Status
 
