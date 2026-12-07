@@ -2,7 +2,7 @@
 
 This is an independent project. It is not made or approved by NS.
 
-This Chromium extension marks the journeys of one month as business journeys ("Zakelijk") in Mijn NS Zakelijk. It is the browser version of the `ns-zakelijk` script.
+This Chromium extension marks the journeys of one month as business journeys ("Zakelijk") in Mijn NS Zakelijk.
 
 ## Install
 
