@@ -8,7 +8,7 @@
 
   const TRAVEL_URL = "https://www.ns.nl/mijnnszakelijk/wicket/bookmarkable/" +
     "nl.ns.cupz.web.component.menu.HybrisTravelHistoryShortCutPage";
-  const STATE = "ns-zakelijk-state-4";
+  const STATE = "ns-zakelijk-state-6";
   const WORKDAYS = "ns-zakelijk-workdays";
   const CHOICE = "ns-zakelijk-choice";
   const MONTH = "ns-zakelijk-month";
@@ -32,6 +32,8 @@
   const TRAIN = /^Treinreizen/;
   const BTM = /^Bus, Tram en Metro/;
   const CORRECTION = /^Correctietarieven/;
+  // De volgorde van het filter Reistype op de NS-site.
+  const TYPES = ["Prive", "Zakelijk", "WoonWerk", "Onbekend"];
   const category = (product) => TRAIN.test(product) ? "train" : BTM.test(product) ? "btm"
     : CORRECTION.test(product) ? "correction" : "other";
   const REISTYPE = 'select[name="customerType"]';
@@ -178,9 +180,9 @@
       for (const row of rows) {
         const kind = category(texts(row, ".product-type").join(" "));
         state.counts[kind] += 1;
-        if ((kind === "train" || kind === "btm") && !state.travelled.includes(dateOf(row))) {
-          state.travelled.push(dateOf(row));
-        }
+        if (kind !== "train" && kind !== "btm") continue;
+        state.types[TYPES.find((type) => isMarked(row, type)) || "Onbekend"] += 1;
+        if (!state.travelled.includes(dateOf(row))) state.travelled.push(dateOf(row));
       }
     } else if (state.phase === "scan") {
       state.found.push(...todo.map((r) => ({ key: tripKey(r), ...describe(r) })));
@@ -325,6 +327,7 @@
     .route { font-weight: 500; }
     .meta { color: #5b6772; font-size: 12px; }
     .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+    .tiles.types { grid-template-columns: repeat(4, 1fr); margin-top: 8px; }
     .tile { padding: 8px; border-radius: 10px; background: #eef6f6; text-align: center; }
     .tile strong { display: block; font-size: 22px; line-height: 1.2; color: #0f6e6e; }
     .tile span { font-size: 12px; color: #5b6772; }
@@ -415,8 +418,9 @@
     if (!incomplete) return [];
     return [element("p", { className: "banner warning" },
       element("strong", { textContent: "Deze maand is nog niet compleet." }),
+      ` Getoond t/m ${nlDay(last)}.`,
       element("br"),
-      `Getoond t/m ${nlDay(last)}. Er kunnen nog reizen bij komen; ` +
+      "Er kunnen nog reizen bij komen; " +
       "controleer de maand na afloop opnieuw.")];
   }
 
@@ -444,10 +448,15 @@
     return line.charAt(0).toUpperCase() + line.slice(1);
   }
 
+  const tile = (value, label) => element("div", { className: "tile" },
+    element("strong", { textContent: value }), element("span", { textContent: label }));
+
+  // Aantal reizen per Reistype.
+  const typeTiles = (types) => element("div", { className: "tiles types" },
+    ...["WoonWerk", "Zakelijk", "Prive", "Onbekend"].map((type) => tile(types[type], type)));
+
   function dayTiles(state) {
     const days = daySummary(state.travelled, state.month, state.workdays);
-    const tile = (value, label) => element("div", { className: "tile" },
-      element("strong", { textContent: value }), element("span", { textContent: label }));
     const weekend = days.weekend.length ? "Gereisd in het weekend (niet meegeteld): " +
       days.weekend.map((d) => d.slice(0, 5)).join(", ") + ". " : "";
     return [
@@ -480,7 +489,8 @@
       localStorage.setItem(MONTH, `${thisMonth()} ${month.value}`);
       startPass({ month: month.value, workdays: Number(workdays.value),
         choice: choice.value, travelled: [],
-        counts: { train: 0, btm: 0, correction: 0, other: 0 } }, "count");
+        counts: { train: 0, btm: 0, correction: 0, other: 0 },
+        types: Object.fromEntries(TYPES.map((type) => [type, 0])) }, "count");
     });
     panel(
       "",
@@ -519,6 +529,7 @@
         `${monthName(state.month)} · ${reizen(state.counts.train + state.counts.btm)}, ${count} te markeren`,
         ...incompleteWarning(state.month),
         ...dayTiles(state),
+        typeTiles(state.types),
         split(state.counts),
         ...(count ? tripList(state.found) :
           [element("p", { className: "empty", textContent: "Geen reizen te markeren." })]),
