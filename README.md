@@ -51,3 +51,7 @@ The extension works on the NS website. NS can change the website, so check the r
 4. Put `store/privacy.md` on a public URL and give that URL in the dashboard.
 
 For each new upload, increase `version` in `manifest.json`.
+
+## License
+
+[MIT](LICENSE)
