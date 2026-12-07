@@ -427,14 +427,12 @@
     ]);
   }
 
-  // Een hele maand heet gewoon bij haar naam. Anders de precieze dagen, vet.
-  function period(month) {
-    const { first, last, incomplete } = monthRange(month);
-    if (incomplete) {
-      return element("strong", { textContent: `${nlDay(first)} t/m ${nlDay(last)}` });
-    }
-    const name = monthName(month);
-    return name.charAt(0).toUpperCase() + name.slice(1);
+  // Bij een onvolledige maand noemt de waarschuwing al de periode, dus hier niet nog eens.
+  function perWeek(month, workdays) {
+    const text = `bij ${workdays} werkdagen per week.`;
+    const name = monthRange(month).incomplete ? "" : `${monthName(month)}, `;
+    const line = name + text;
+    return line.charAt(0).toUpperCase() + line.slice(1);
   }
 
   function dayTiles(state) {
@@ -446,10 +444,9 @@
     return [
       element("div", { className: "tiles" }, tile(days.expected, "werkdagen"),
         tile(days.travelDays, "gereisd"), tile(days.homeDays, "thuiswerk")),
-      element("p", { className: "note action" },
-        period(state.month),
-        `, bij ${state.workdays} werkdagen per week. ${weekend}` +
-        "\nFeestdagen, vakantie en ziekte zijn niet meegerekend."),
+      element("p", { className: "note action", textContent:
+        `${perWeek(state.month, state.workdays)} ${weekend}` +
+        "\nFeestdagen, vakantie en ziekte zijn niet meegerekend." }),
     ];
   }
 
@@ -508,8 +505,7 @@
         confirm.textContent = label();
       };
       panel(
-        `${monthName(state.month)}${monthRange(state.month).incomplete ? " (onvolledig)" : ""}` +
-          ` · ${reizen(state.counts.train + state.counts.btm)}, ${count} te markeren`,
+        `${monthName(state.month)} · ${reizen(state.counts.train + state.counts.btm)}, ${count} te markeren`,
         ...incompleteWarning(state.month),
         ...dayTiles(state),
         split(state.counts),
