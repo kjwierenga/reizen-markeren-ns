@@ -19,7 +19,7 @@ After you change the code, select the reload button of the extension. Then reloa
 3. Select the month, the mark and the number of working days each week. The defaults are the previous month, "WoonWerk" and 5 days. The extension remembers your mark and your number of working days.
 4. Select "Toon reizen". The extension reads all pages. Do not use the tab during this time. It counts the travel days with "Reistype: Alle". It lists the journeys to mark with "Reistype: Onbekend".
 5. Check the list and the day count.
-6. Select "Markeer N reizen als ...". The button shows the mark that you chose. The extension marks the journeys and then checks the month again.
+6. Select "Markeer N reizen als ...". The button shows the mark. You can still change it with "Markeer als" next to the button. The extension marks the journeys and then checks the month again.
 
 To stop, select "Stop".
 

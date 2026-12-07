@@ -247,8 +247,15 @@
     return node;
   }
 
-  const button = (label, onclick) =>
-    element("button", { type: "button", textContent: label, onclick });
+  const button = (label, onclick, className = "") =>
+    element("button", { type: "button", textContent: label, onclick, className });
+
+  function choiceSelect(selected) {
+    const select = element("select", { name: "choice" },
+      ...Object.keys(CHOICES).map((c) => element("option", { value: c, textContent: c })));
+    select.value = Object.hasOwn(CHOICES, selected) ? selected : DEFAULT_CHOICE;
+    return select;
+  }
 
   function panel(...children) {
     const style = element("style", { textContent: `
@@ -260,11 +267,19 @@
       pre { white-space: pre-wrap; font-size: 12px; }
       label { margin-right: 12px; }
       div.actions { position: sticky; bottom: -16px; display: flex; justify-content: flex-end;
+        flex-wrap: wrap; align-items: center;
         gap: 8px; margin: 0 -16px -16px; padding: 8px 16px 16px; background: #fff; }
-      button { padding: 6px 12px; cursor: pointer; }
+      button { padding: 6px 12px; cursor: pointer; border: 1px solid #8a8a99; border-radius: 4px;
+        background: #fff; color: #070721; font: inherit; }
+      button.primary { padding: 8px 18px; border-color: #0063d3; background: #0063d3; color: #fff;
+        font-weight: bold; box-shadow: 0 2px 6px #0063d366; }
+      button.primary:hover { background: #004ea8; }
+      button:focus-visible { outline: 3px solid #ffc917; outline-offset: 2px; }
+      button:disabled { opacity: 0.5; cursor: default; }
       .error { color: #b00020; }` });
-    // Knoppen staan altijd rechtsonder, ook als de lijst schuift.
-    const isButton = (child) => child instanceof HTMLButtonElement;
+    // Knoppen (en de keuze erbij) staan altijd rechtsonder, ook als de lijst schuift.
+    const isButton = (child) =>
+      child instanceof HTMLButtonElement || child.classList?.contains("action");
     shadow.replaceChildren(style, element("div", { className: "panel" },
       element("h1", { textContent: "Reizen Markeren NS" }),
       ...children.filter((child) => !isButton(child)),
@@ -282,10 +297,7 @@
     const workdays = element("select", {},
       ...[1, 2, 3, 4, 5].map((n) => element("option", { value: n, textContent: n })));
     workdays.value = localStorage.getItem(WORKDAYS) || "5";
-    const choice = element("select", { name: "choice" },
-      ...Object.keys(CHOICES).map((c) => element("option", { value: c, textContent: c })));
-    const saved = localStorage.getItem(CHOICE);
-    choice.value = Object.hasOwn(CHOICES, saved) ? saved : DEFAULT_CHOICE;
+    const choice = choiceSelect(localStorage.getItem(CHOICE));
     const start = () => run(() => {
       check(/^\d{4}-\d{2}$/.test(month.value), "Kies een maand.");
       check(monthRange(month.value).first <= today(), "Die maand ligt in de toekomst.");
@@ -299,7 +311,7 @@
       element("label", {}, "Maand ", month),
       element("label", {}, "Markeer als ", choice),
       element("label", {}, "Werkdagen per week ", workdays),
-      button("Toon reizen", start),
+      button("Toon reizen", start, "primary"),
     );
   }
 
@@ -311,15 +323,24 @@
     const stop = button("Stop", () => { clear(); location.reload(); });
     if (state.phase === "review") {
       const count = state.found.length;
-      const confirm = button(`Markeer ${count} reizen als ${state.choice}`, () => run(() => {
+      const label = () => `Markeer ${count} reizen als ${state.choice}`;
+      const confirm = button(label(), () => run(() => {
         confirm.disabled = true;
+        localStorage.setItem(CHOICE, state.choice);
         startPass({ ...state, approved: state.found.map((t) => t.key), marked: [] }, "mark");
-      }));
+      }), "primary");
+      // Hier kun je de keuze nog aanpassen, zonder de reizen opnieuw te lezen.
+      const choice = choiceSelect(state.choice);
+      choice.onchange = () => {
+        state.choice = choice.value;
+        save(state);
+        confirm.textContent = label();
+      };
       panel(
         element("pre", { textContent: state.found.map((t) => t.text).join("\n") ||
           "Geen reizen te markeren." }),
         element("pre", { textContent: daySummary(state.travelled, state.month, state.workdays) }),
-        ...(count ? [confirm] : []),
+        ...(count ? [element("label", { className: "action" }, "Markeer als ", choice), confirm] : []),
         button("Terug", () => { clear(); showStart(); }),
       );
     } else if (state.phase === "done") {
