@@ -266,7 +266,7 @@
     // Knoppen staan altijd rechtsonder, ook als de lijst schuift.
     const isButton = (child) => child instanceof HTMLButtonElement;
     shadow.replaceChildren(style, element("div", { className: "panel" },
-      element("h1", { textContent: "Zakelijk Markeren voor Mijn NS" }),
+      element("h1", { textContent: "Reizen Markeren NS" }),
       ...children.filter((child) => !isButton(child)),
       element("div", { className: "actions" }, ...children.filter(isButton))));
     if (!host.isConnected) document.body.append(host);

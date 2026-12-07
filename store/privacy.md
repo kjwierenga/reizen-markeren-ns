@@ -1,8 +1,8 @@
-# Privacyverklaring Zakelijk Markeren voor Mijn NS
+# Privacyverklaring Reizen Markeren NS
 
 Laatst bijgewerkt: 2 december 2026
 
-Zakelijk Markeren voor Mijn NS is een onafhankelijke browserextensie. Ze is niet van NS.
+Reizen Markeren NS is een onafhankelijke browserextensie. Ze is niet van NS.
 
 **Wat de extensie leest:** op de pagina's van Mijn NS Zakelijk leest ze je reizen: datum, soort reis, tijden, stations en het label (Zakelijk, Prive of WoonWerk).
 

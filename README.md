@@ -1,4 +1,4 @@
-# Zakelijk Markeren voor Mijn NS
+# Reizen Markeren NS
 
 This is an independent project. It is not made or approved by NS.
 
@@ -41,7 +41,7 @@ The extension works on the NS website. NS can change the website, so check the r
 
 ## Publish
 
-1. Run `./package.sh`. It makes `dist/zakelijk-markeren-voor-mijn-ns-<version>.zip`.
+1. Run `./package.sh`. It makes `dist/reizen-markeren-ns-<version>.zip`.
 2. Upload the ZIP in the Chrome Web Store developer dashboard.
 3. Use the texts in `store/listing.md` and the image `store/screenshot.png`.
 4. Put `store/privacy.md` on a public URL and give that URL in the dashboard.

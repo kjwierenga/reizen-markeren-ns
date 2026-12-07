@@ -1,6 +1,6 @@
 {
   "manifest_version": 3,
-  "name": "Zakelijk Markeren voor Mijn NS",
+  "name": "Reizen Markeren NS",
   "version": "0.1.0",
   "description": "Markeer reizen in Mijn NS Zakelijk per maand als WoonWerk, Zakelijk of Prive. Onafhankelijke extensie, niet van NS.",
   "content_scripts": [

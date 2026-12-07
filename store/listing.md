@@ -1,6 +1,6 @@
 # Winkeltekst
 
-**Naam:** Zakelijk Markeren voor Mijn NS
+**Naam:** Reizen Markeren NS
 
 **Korte omschrijving:** Markeer reizen in Mijn NS Zakelijk per maand als WoonWerk, Zakelijk of Prive. Onafhankelijke extensie, niet van NS.
 

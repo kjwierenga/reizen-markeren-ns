@@ -1,4 +1,4 @@
-# Making of Zakelijk Markeren voor Mijn NS
+# Making of Reizen Markeren NS
 
 This extension was made with [Claude Code](https://claude.com/claude-code) (model: Claude Sonnet 5.5) in one chat session in December 2026. The user gave the direction and checked the results on the NS website. Claude wrote the code and the documentation.
 
