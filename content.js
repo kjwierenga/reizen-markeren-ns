@@ -13,6 +13,7 @@
   const CHOICE = "ns-zakelijk-choice";
   const MONTH = "ns-zakelijk-month";
   const MINIMISED = "ns-zakelijk-minimised";
+  const POSITION = "ns-zakelijk-position";
   // Een onderbroken run mag later niet vanzelf verder klikken.
   const MAX_AGE = 2 * 60 * 1000;
   const RELOAD_TIMEOUT = 30 * 1000;
@@ -302,7 +303,8 @@
       background: #fff; color: #17212b; box-shadow: 0 12px 40px #0003, 0 0 0 1px #0000001a;
       font: 14px/1.45 system-ui, sans-serif; }
     header { display: flex; align-items: center; gap: 10px; padding: 12px 16px;
-      background: #0f6e6e; color: #fff; }
+      background: #0f6e6e; color: #fff; cursor: grab; user-select: none; touch-action: none; }
+    header.dragging { cursor: grabbing; }
     h1 { margin: 0; font-size: 15px; font-weight: 600; }
     header small { margin-left: auto; opacity: 0.85; font-size: 12px; }
     header button.minimise { flex: none; width: 28px; height: 28px; padding: 0; border: 0;
@@ -364,6 +366,7 @@
     const toggle = button("", () => {
       setMinimised(!localStorage.getItem(MINIMISED));
       apply();
+      placePanel(shadow.querySelector(".panel"), true);
     }, "minimise");
     function apply() {
       const minimised = Boolean(localStorage.getItem(MINIMISED));
@@ -375,21 +378,82 @@
     return { toggle, apply };
   }
 
+  // De afstand tot de rechter- en onderrand blijft bewaard, want de pagina laadt steeds opnieuw.
+  // Past het paneel niet meer op de plek (uitklappen, kleiner venster), dan schuift het terug in beeld.
+  function placePanel(panelElement, save = false) {
+    let saved = {};
+    try { saved = JSON.parse(localStorage.getItem(POSITION)) || {}; } catch { /* standaardplek */ }
+    if (!Number.isFinite(saved.right) || !Number.isFinite(saved.bottom)) return;
+    const rect = panelElement.getBoundingClientRect();
+    const right = Math.min(Math.max(saved.right, 0), Math.max(innerWidth - rect.width, 0));
+    const bottom = Math.min(Math.max(saved.bottom, 0), Math.max(innerHeight - rect.height, 0));
+    panelElement.style.right = `${right}px`;
+    panelElement.style.bottom = `${bottom}px`;
+    if (save) localStorage.setItem(POSITION, JSON.stringify({ right, bottom }));
+  }
+
+  // Sleep het paneel aan de titelbalk weg van de plek die je op de pagina nodig hebt.
+  // Een dubbelklik zet het terug op de standaardplek.
+  function makeDraggable(panelElement, header) {
+    header.title = "Sleep om te verplaatsen, dubbelklik om terug te zetten";
+    header.addEventListener("dblclick", (event) => {
+      if (event.target.closest("button")) return;
+      localStorage.removeItem(POSITION);
+      panelElement.style.right = "";
+      panelElement.style.bottom = "";
+    });
+    header.addEventListener("pointerdown", (event) => {
+      if (event.button !== 0 || event.target.closest("button")) return;
+      const rect = panelElement.getBoundingClientRect();
+      const start = { x: event.clientX, y: event.clientY,
+        right: innerWidth - rect.right, bottom: innerHeight - rect.bottom };
+      header.setPointerCapture(event.pointerId);
+      header.classList.add("dragging");
+      const move = (e) => {
+        const right = Math.min(Math.max(start.right - (e.clientX - start.x), 0),
+          Math.max(innerWidth - rect.width, 0));
+        const bottom = Math.min(Math.max(start.bottom - (e.clientY - start.y), 0),
+          Math.max(innerHeight - rect.height, 0));
+        panelElement.style.right = `${right}px`;
+        panelElement.style.bottom = `${bottom}px`;
+      };
+      const end = () => {
+        header.classList.remove("dragging");
+        header.removeEventListener("pointermove", move);
+        header.removeEventListener("pointerup", end);
+        header.removeEventListener("pointercancel", end);
+        localStorage.setItem(POSITION, JSON.stringify({
+          right: parseFloat(panelElement.style.right) || 0,
+          bottom: parseFloat(panelElement.style.bottom) || 0 }));
+      };
+      header.addEventListener("pointermove", move);
+      header.addEventListener("pointerup", end);
+      header.addEventListener("pointercancel", end);
+    });
+  }
+
+  addEventListener("resize", () => {
+    const panelElement = shadow.querySelector(".panel");
+    if (panelElement) placePanel(panelElement);
+  });
+
   // Knoppen (en de keuze erbij) komen in de voet, de rest in het schuivende midden.
   function panel(subtitle, ...children) {
     const inFooter = (child) =>
       child instanceof HTMLButtonElement || child.classList?.contains("action");
     const minimise = minimiseButton();
-    shadow.replaceChildren(element("style", { textContent: STYLE }),
-      element("div", { className: "panel" },
-        element("header", {},
-          element("h1", { textContent: "Reizen Markeren NS" }),
-          element("small", { textContent: subtitle }),
-          minimise.toggle),
-        element("div", { className: "body" }, ...children.filter((c) => !inFooter(c))),
-        element("footer", {}, ...children.filter(inFooter))));
+    const header = element("header", {},
+      element("h1", { textContent: "Reizen Markeren NS" }),
+      element("small", { textContent: subtitle }),
+      minimise.toggle);
+    const panelElement = element("div", { className: "panel" }, header,
+      element("div", { className: "body" }, ...children.filter((c) => !inFooter(c))),
+      element("footer", {}, ...children.filter(inFooter)));
+    shadow.replaceChildren(element("style", { textContent: STYLE }), panelElement);
+    makeDraggable(panelElement, header);
     minimise.apply();
     if (!host.isConnected) document.body.append(host);
+    placePanel(panelElement);
   }
 
   const monthName = (month) => {

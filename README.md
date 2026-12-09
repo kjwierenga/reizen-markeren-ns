@@ -27,6 +27,8 @@ To stop, select "Stop".
 
 To make the panel small, select "–" in the title bar. Select "+" to open it again. The panel opens by itself when it shows the list, a result or an error.
 
+To see a part of the NS page below the panel, drag the title bar to another place. The extension remembers the place. Double-click the title bar to put the panel back at the bottom right.
+
 ## Warnings
 
 - The extension marks only journeys with no selection ("Reistype: Onbekend"). It does not change journeys that are "Zakelijk", "Prive" or "WoonWerk". NS gives no way to clear a mark, so check the mark before you confirm.
@@ -37,7 +39,7 @@ To make the panel small, select "–" in the title bar. Select "+" to open it ag
 
 ## Data and permissions
 
-The extension runs only on `https://www.ns.nl/mijnnszakelijk/*` and asks for no other permissions. It sends no data. It keeps its progress in the session storage of the tab. In the local storage of the NS website, it keeps your month, your mark, your number of working days and the minimised state of the panel.
+The extension runs only on `https://www.ns.nl/mijnnszakelijk/*` and asks for no other permissions. It sends no data. It keeps its progress in the session storage of the tab. In the local storage of the NS website, it keeps your month, your mark, your number of working days, the minimised state and the place of the panel.
 
 ## Status
 
